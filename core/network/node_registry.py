@@ -6,6 +6,7 @@ from enum import Enum
 
 class NMTState(Enum):
     UNKNOWN = "unknown"
+    BOOT_UP = "boot-up"
     OPERATIONAL = "operational"
     PRE_OPERATIONAL = "pre-operational"
     STOPPED = "stopped"
