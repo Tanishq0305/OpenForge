@@ -1,7 +1,6 @@
+from datetime import datetime, timedelta
 
-from dataclasses import dataclass
-from datetime import timedelta
-
+from core.network.can_frame import CANFrame
 from core.network.node_registry import NMTState
 
 
@@ -12,12 +11,6 @@ HEARTBEAT_STATE_BYTES = {
     NMTState.OPERATIONAL: 0x05,
     NMTState.PRE_OPERATIONAL: 0x7F,
 }
-
-
-@dataclass(frozen=True)
-class VirtualCANFrame:
-    cob_id: int
-    data: bytes
 
 
 class VirtualCANopenNode:
@@ -53,16 +46,24 @@ class VirtualCANopenNode:
     def cob_id(self) -> int:
         return HEARTBEAT_COB_ID_BASE + self.node_id
 
-    def generate_heartbeat(self) -> VirtualCANFrame:
-        """Generate one CANopen heartbeat frame."""
+    def generate_heartbeat(
+        self,
+        timestamp: datetime | None = None,
+    ) -> CANFrame:
+        """Generate one standard Classical CAN heartbeat frame."""
+
         if not self.enabled:
             raise RuntimeError("This virtual node is disabled.")
 
         state_byte = HEARTBEAT_STATE_BYTES[self.state]
 
-        return VirtualCANFrame(
-            cob_id=self.cob_id,
+        return CANFrame(
+            can_id=self.cob_id,
             data=bytes([state_byte]),
+            is_extended=False,
+            is_fd=False,
+            timestamp=timestamp,
+            interface="virtual",
         )
 
     def set_state(self, state: NMTState) -> None:

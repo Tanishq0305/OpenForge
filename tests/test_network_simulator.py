@@ -32,7 +32,7 @@ def test_network_processes_node_heartbeat(network_setup):
     frames = network.step(now)
 
     assert len(frames) == 1
-    assert frames[0].cob_id == 0x701
+    assert frames[0].can_id == 0x701
     assert registry.get_node(1).state == NMTState.OPERATIONAL
 
 

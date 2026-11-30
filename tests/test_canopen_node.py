@@ -11,7 +11,7 @@ def test_generate_operational_heartbeat():
 
     frame = node.generate_heartbeat()
 
-    assert frame.cob_id == 0x701
+    assert frame.can_id == 0x701
     assert frame.data == bytes([0x05])
     assert len(frame.data) == 1
 
@@ -21,7 +21,7 @@ def test_generate_pre_operational_heartbeat():
 
     frame = node.generate_heartbeat()
 
-    assert frame.cob_id == 0x702
+    assert frame.can_id == 0x702
     assert frame.data == bytes([0x7F])
 
 
@@ -30,7 +30,7 @@ def test_generate_stopped_heartbeat():
 
     frame = node.generate_heartbeat()
 
-    assert frame.cob_id == 0x703
+    assert frame.can_id == 0x703
     assert frame.data == bytes([0x04])
 
 

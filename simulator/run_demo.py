@@ -84,7 +84,7 @@ def main():
             for frame in frames:
                 events.append(
                     f"[{elapsed:05.2f}s] Heartbeat received: "
-                    f"COB-ID 0x{frame.cob_id:03X}, "
+                    f"COB-ID 0x{frame.can_id:03X}, "
                     f"Data {frame.data.hex().upper()}"
                 )
 
