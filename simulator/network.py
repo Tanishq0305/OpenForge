@@ -1,8 +1,8 @@
 
 from datetime import datetime, timezone
 
-from adapters.canopen.message_handler import HeartbeatProcessor
 from core.network.can_frame import CANFrame
+from core.network.frame_processor import CANFrameProcessor
 from simulator.canopen_node import VirtualCANopenNode
 from simulator.virtual_can_bus import VirtualCANBus
 
@@ -12,7 +12,7 @@ class CANopenNetworkSimulator:
 
     def __init__(
         self,
-        processor: HeartbeatProcessor,
+        processor: CANFrameProcessor,
         bus: VirtualCANBus | None = None,
     ):
         self._processor = processor
@@ -20,6 +20,8 @@ class CANopenNetworkSimulator:
 
         self._nodes: dict[int, VirtualCANopenNode] = {}
         self._last_sent: dict[int, datetime] = {}
+
+        self._processing_results = []
 
     def add_node(self, node: VirtualCANopenNode) -> None:
         if not isinstance(node, VirtualCANopenNode):
@@ -68,10 +70,11 @@ class CANopenNetworkSimulator:
             if received_frame is None:
                 break
 
-            self._processor.process(
-                cob_id=received_frame.can_id,
-                data=received_frame.data,
-                received_at=received_frame.timestamp,
-            )
+            result = self._processor.process(received_frame)
+            self._processing_results.append(result)
 
         return generated_frames
+
+    def get_processing_results(self):
+        """Return the results of frames processed during simulation."""
+        return list(self._processing_results)

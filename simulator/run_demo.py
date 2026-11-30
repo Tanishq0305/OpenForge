@@ -7,7 +7,9 @@ from core.monitoring.heartbeat_monitor import (
     HeartbeatMonitor,
     HeartbeatStatus,
 )
+from adapters.canopen.canopen_handler import CANopenHandler
 from adapters.canopen.message_handler import HeartbeatProcessor
+from core.network.frame_processor import CANFrameProcessor
 from simulator.canopen_node import VirtualCANopenNode
 from simulator.network import CANopenNetworkSimulator
 from simulator.dashboard import TerminalDashboard
@@ -16,9 +18,14 @@ from simulator.dashboard import TerminalDashboard
 def main():
     registry = NodeRegistry()
     monitor = HeartbeatMonitor(registry)
-    processor = HeartbeatProcessor(registry)
 
-    network = CANopenNetworkSimulator(processor)
+    heartbeat_processor = HeartbeatProcessor(registry)
+    canopen_handler = CANopenHandler(heartbeat_processor)
+
+    frame_processor = CANFrameProcessor()
+    frame_processor.register_handler(canopen_handler)
+
+    network = CANopenNetworkSimulator(frame_processor)
     dashboard = TerminalDashboard(registry, monitor)
 
     heartbeat_interval = timedelta(seconds=1)

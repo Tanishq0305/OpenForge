@@ -2,6 +2,8 @@
 import pytest
 from datetime import datetime, timedelta, timezone
 
+from adapters.canopen.canopen_handler import CANopenHandler
+from core.network.frame_processor import CANFrameProcessor
 from adapters.canopen.message_handler import HeartbeatProcessor
 from core.network.node_registry import NodeRegistry, NMTState
 from core.monitoring.heartbeat_monitor import (
@@ -15,14 +17,19 @@ from simulator.network import CANopenNetworkSimulator
 @pytest.fixture
 def network_setup():
     registry = NodeRegistry()
-    processor = HeartbeatProcessor(registry)
     monitor = HeartbeatMonitor(registry)
+
+    heartbeat_processor = HeartbeatProcessor(registry)
+    canopen_handler = CANopenHandler(heartbeat_processor)
+
+    processor = CANFrameProcessor()
+    processor.register_handler(canopen_handler)
+
     network = CANopenNetworkSimulator(processor)
 
     start = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
 
     return registry, monitor, network, start
-
 
 def test_network_processes_node_heartbeat(network_setup):
     registry, _, network, now = network_setup
