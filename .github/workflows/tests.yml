@@ -1,0 +1,52 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install pytest
+
+      - name: Configure vcan0
+        run: |
+          if ! sudo modprobe vcan; then
+            echo "::warning::Could not load the vcan kernel module; SocketCAN integration tests will be skipped."
+            exit 0
+          fi
+
+          if ! ip link show vcan0 >/dev/null 2>&1; then
+            if ! sudo ip link add dev vcan0 type vcan; then
+              echo "::warning::Could not create vcan0; SocketCAN integration tests will be skipped."
+              exit 0
+            fi
+          fi
+
+          if ! sudo ip link set up vcan0; then
+            echo "::warning::Could not bring up vcan0; SocketCAN integration tests will be skipped."
+            exit 0
+          fi
+
+          ip link show vcan0
+
+      - name: Run complete test suite
+        run: .venv/bin/pytest -ra

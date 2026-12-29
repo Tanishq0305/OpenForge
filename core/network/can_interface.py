@@ -4,7 +4,13 @@ from core.network.can_frame import CANFrame
 
 
 class CANInterface(ABC):
-    """Common interface for CAN communication adapters."""
+    """Common interface for CAN communication adapters.
+
+    When used by ``MonitoringEngine.start()``, implementations must support
+    ``open()`` running on the caller thread followed by ``receive()`` and
+    ``close()`` on the worker thread. The engine does not call these methods
+    concurrently; implementations must support this cross-thread handoff.
+    """
 
     @abstractmethod
     def open(self) -> None:

@@ -4,6 +4,7 @@ import struct
 from datetime import datetime, timezone
 
 from core.network.can_frame import CANFrame
+from core.network.can_frame_error import CANFrameError
 from core.network.can_interface import CANInterface
 
 
@@ -58,8 +59,14 @@ class SocketCANInterface(CANInterface):
         try:
             can_socket.bind((self._interface,))
             can_socket.setblocking(False)
-        except OSError:
-            can_socket.close()
+        except BaseException as setup_error:
+            self._socket = None
+
+            try:
+                can_socket.close()
+            except BaseException as cleanup_error:
+                raise setup_error from cleanup_error
+
             raise
 
         self._socket = can_socket
@@ -74,7 +81,7 @@ class SocketCANInterface(CANInterface):
             return None
 
         if len(packet) != CAN_FRAME_SIZE:
-            raise ValueError("Invalid Classical CAN frame size.")
+            raise CANFrameError("Invalid Classical CAN frame size.")
 
         can_id_raw, dlc, data = struct.unpack(
             CAN_FRAME_FORMAT,
@@ -82,13 +89,13 @@ class SocketCANInterface(CANInterface):
         )
 
         if dlc > 8:
-            raise ValueError("Invalid Classical CAN payload length.")
+            raise CANFrameError("Invalid Classical CAN payload length.")
 
         if can_id_raw & CAN_ERR_FLAG:
-            raise ValueError("CAN error frames are not supported.")
+            raise CANFrameError("CAN error frames are not supported.")
 
         if can_id_raw & CAN_RTR_FLAG:
-            raise ValueError(
+            raise CANFrameError(
                 "Remote transmission request frames are not supported."
             )
 
