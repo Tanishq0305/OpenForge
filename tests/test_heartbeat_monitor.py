@@ -131,3 +131,85 @@ def test_naive_current_timestamp_is_rejected(monitor_setup):
 
     with pytest.raises(ValueError):
         monitor.get_status(1, naive_time)
+
+
+def test_get_all_statuses_returns_multiple_tracked_nodes(monitor_setup):
+    registry, monitor, now = monitor_setup
+    registry.update_heartbeat(1, NMTState.OPERATIONAL, now)
+    registry.update_heartbeat(
+        2,
+        NMTState.PRE_OPERATIONAL,
+        now - timedelta(seconds=5),
+    )
+    registry.update_heartbeat(3, NMTState.STOPPED, now)
+    monitor.set_timeout(1, timedelta(seconds=2))
+    monitor.set_timeout(2, timedelta(seconds=2))
+
+    assert monitor.get_all_statuses(now) == {
+        1: HeartbeatStatus.ONLINE,
+        2: HeartbeatStatus.OFFLINE,
+        3: HeartbeatStatus.UNKNOWN,
+    }
+
+
+def test_get_all_statuses_returns_empty_dictionary_for_empty_registry():
+    monitor = HeartbeatMonitor(NodeRegistry())
+
+    assert monitor.get_all_statuses() == {}
+
+
+def test_get_all_statuses_passes_same_timestamp_to_every_node(
+    monitor_setup,
+    monkeypatch,
+):
+    registry, monitor, now = monitor_setup
+    registry.update_heartbeat(1, NMTState.OPERATIONAL, now)
+    registry.update_heartbeat(2, NMTState.PRE_OPERATIONAL, now)
+    supplied_timestamps = []
+    original_get_status = monitor.get_status
+
+    def recording_get_status(node_id, now=None):
+        supplied_timestamps.append(now)
+        return original_get_status(node_id, now)
+
+    monkeypatch.setattr(monitor, "get_status", recording_get_status)
+
+    monitor.get_all_statuses(now)
+
+    assert supplied_timestamps == [now, now]
+    assert all(timestamp is now for timestamp in supplied_timestamps)
+
+
+def test_get_all_statuses_samples_current_time_once_for_all_nodes(
+    monitor_setup,
+    monkeypatch,
+):
+    registry, monitor, now = monitor_setup
+    registry.update_heartbeat(1, NMTState.OPERATIONAL, now)
+    registry.update_heartbeat(2, NMTState.PRE_OPERATIONAL, now)
+    sampled_times = []
+
+    class RecordingDateTime:
+        @staticmethod
+        def now(tz=None):
+            sampled_times.append(tz)
+            return now
+
+    monkeypatch.setattr(
+        "core.monitoring.heartbeat_monitor.datetime",
+        RecordingDateTime,
+    )
+    supplied_timestamps = []
+    original_get_status = monitor.get_status
+
+    def recording_get_status(node_id, now=None):
+        supplied_timestamps.append(now)
+        return original_get_status(node_id, now)
+
+    monkeypatch.setattr(monitor, "get_status", recording_get_status)
+
+    monitor.get_all_statuses()
+
+    assert sampled_times == [timezone.utc]
+    assert supplied_timestamps == [now, now]
+    assert all(timestamp is now for timestamp in supplied_timestamps)

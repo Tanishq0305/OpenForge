@@ -1,4 +1,5 @@
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 
@@ -9,6 +10,29 @@ class HeartbeatStatus(Enum):
     UNKNOWN = "unknown"
     ONLINE = "online"
     OFFLINE = "offline"
+
+
+@dataclass(frozen=True)
+class HeartbeatStatusChange:
+    """Immutable record of an observed heartbeat status transition."""
+
+    node_id: int
+    previous_status: HeartbeatStatus
+    current_status: HeartbeatStatus
+    timestamp: datetime
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.timestamp, datetime):
+            raise TypeError("Timestamp must be a datetime value.")
+
+        if self.timestamp.tzinfo is None or self.timestamp.utcoffset() is None:
+            raise ValueError("Timestamp must be timezone-aware.")
+
+        object.__setattr__(
+            self,
+            "timestamp",
+            self.timestamp.astimezone(timezone.utc),
+        )
 
 
 class HeartbeatMonitor:
@@ -68,3 +92,18 @@ class HeartbeatMonitor:
             return HeartbeatStatus.OFFLINE
 
         return HeartbeatStatus.ONLINE
+
+    def get_all_statuses(
+        self,
+        now: datetime | None = None,
+    ) -> dict[int, HeartbeatStatus]:
+        """Return the current status for each tracked node."""
+        if now is None:
+            now = datetime.now(timezone.utc)
+
+        nodes = self._registry.get_all_nodes()
+
+        return {
+            node.node_id: self.get_status(node.node_id, now=now)
+            for node in nodes
+        }

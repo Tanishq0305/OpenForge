@@ -4,6 +4,7 @@ import pytest
 import struct
 
 from core.network.can_frame import CANFrame
+from core.network.can_frame_error import CANFrameError
 from adapters.socketcan.socketcan_interface import (
     CAN_EFF_FLAG,
     CAN_RTR_FLAG,
@@ -25,6 +26,7 @@ class FakeSocket:
         self.packet = None
         self.sent_packet = None
         self.bind_error = None
+        self.close_error = None
         self.send_result = None
 
     def bind(self, address):
@@ -51,6 +53,9 @@ class FakeSocket:
 
     def close(self):
         self.closed = True
+
+        if self.close_error is not None:
+            raise self.close_error
 
 @pytest.fixture
 def fake_socket(monkeypatch):
@@ -204,7 +209,7 @@ def test_reject_received_rtr_frame(fake_socket):
     can = SocketCANInterface()
     can.open()
 
-    with pytest.raises(ValueError, match="Remote transmission"):
+    with pytest.raises(CANFrameError, match="Remote transmission"):
         can.receive()
 
     can.close()
@@ -221,7 +226,7 @@ def test_reject_received_error_frame(fake_socket):
     can = SocketCANInterface()
     can.open()
 
-    with pytest.raises(ValueError, match="error frames"):
+    with pytest.raises(CANFrameError, match="error frames"):
         can.receive()
 
     can.close()
@@ -294,13 +299,31 @@ def test_reject_can_fd_transmission(fake_socket):
 
 
 def test_open_closes_socket_when_binding_fails(fake_socket):
-    fake_socket.bind_error = OSError("Interface not found")
+    bind_error = OSError("Interface not found")
+    fake_socket.bind_error = bind_error
 
     can = SocketCANInterface()
 
-    with pytest.raises(OSError, match="Interface not found"):
+    with pytest.raises(OSError, match="Interface not found") as exception_info:
         can.open()
 
+    assert exception_info.value is bind_error
+    assert fake_socket.closed is True
+    assert can.is_open is False
+
+
+def test_open_preserves_setup_error_when_socket_close_fails(fake_socket):
+    setup_error = OSError("Interface setup failed")
+    cleanup_error = OSError("Socket close failed")
+    fake_socket.bind_error = setup_error
+    fake_socket.close_error = cleanup_error
+    can = SocketCANInterface()
+
+    with pytest.raises(OSError, match="Interface setup failed") as exception_info:
+        can.open()
+
+    assert exception_info.value is setup_error
+    assert exception_info.value.__cause__ is cleanup_error
     assert fake_socket.closed is True
     assert can.is_open is False
 
@@ -311,7 +334,7 @@ def test_reject_invalid_received_frame_size(fake_socket):
     can = SocketCANInterface()
     can.open()
 
-    with pytest.raises(ValueError, match="frame size"):
+    with pytest.raises(CANFrameError, match="frame size"):
         can.receive()
 
     can.close()
@@ -328,7 +351,7 @@ def test_reject_invalid_received_dlc(fake_socket):
     can = SocketCANInterface()
     can.open()
 
-    with pytest.raises(ValueError, match="payload length"):
+    with pytest.raises(CANFrameError, match="payload length"):
         can.receive()
 
     can.close()
